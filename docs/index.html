@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RozgaarAI — Operations Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #080C10;
+      --surface:  #0D1117;
+      --card:     #161B22;
+      --card2:    #1C2128;
+      --border:   #21262D;
+      --border2:  #30363D;
+      --green:    #238636;
+      --green-l:  #3FB950;
+      --green-ll: #7EE787;
+      --green-bg: rgba(35,134,54,0.08);
+      --blue:     #58A6FF;
+      --blue-bg:  rgba(88,166,255,0.08);
+      --purple:   #BC8CFF;
+      --purple-bg:rgba(188,140,255,0.08);
+      --orange:   #D29922;
+      --orange-bg:rgba(210,153,34,0.08);
+      --red:      #F85149;
+      --red-bg:   rgba(248,81,73,0.08);
+      --text:     #E6EDF3;
+      --text-2:   #8B949E;
+      --text-3:   #484F58;
+      --mono:     'JetBrains Mono', monospace;
+    }
+
+    html, body { height: 100vh; overflow: hidden; background: var(--bg); color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif; font-size: 13px; line-height: 1.5; }
+    body { display: flex; flex-direction: column; }
+
+    /* ─── SCROLLBARS ─────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+    /* ─── OFFLINE BANNER ─────────────────────────────────────── */
+    #offline-banner {
+      display: none; background: #1A0E00; border-bottom: 1px solid var(--orange);
+      color: var(--orange); text-align: center; padding: 5px 16px; font-size: 11px;
+      font-weight: 600; letter-spacing: 0.3px; flex-shrink: 0;
+    }
+
+    /* ─── SUCCESS FLASH ──────────────────────────────────────── */
+    #success-flash {
+      display: none; background: linear-gradient(90deg,#0D2818,#0A1F12,#0D2818);
+      border-bottom: 2px solid var(--green-l); color: var(--green-l);
+      text-align: center; padding: 7px 16px; font-size: 12px; font-weight: 700;
+      flex-shrink: 0; letter-spacing: 0.3px;
+      animation: slideDown 0.3s ease;
+    }
+    @keyframes slideDown { from{opacity:0;transform:translateY(-100%)} to{opacity:1;transform:translateY(0)} }
+
+    /* ─── HEADER ─────────────────────────────────────────────── */
+    #header {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 0 18px; height: 52px; display: flex; align-items: center;
+      gap: 12px; flex-shrink: 0;
+    }
+    .logo { display: flex; flex-direction: column; min-width: 150px; }
+    .logo-name { font-size: 16px; font-weight: 900; letter-spacing: 0.5px;
+      background: linear-gradient(135deg, var(--green-l) 0%, var(--green-ll) 60%, var(--blue) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .logo-tag { font-size: 9px; color: var(--text-2); letter-spacing: 1.2px; text-transform: uppercase; margin-top: 1px; }
+
+    .kpi-bar { display: flex; gap: 6px; flex: 1; justify-content: center; flex-wrap: wrap; }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 5px 14px; display: flex; flex-direction: column;
+      align-items: center; min-width: 96px; cursor: default;
+      transition: border-color 0.2s;
+    }
+    .kpi:hover { border-color: var(--border2); }
+    .kpi-label { font-size: 9px; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.8px; }
+    .kpi-value { font-size: 18px; font-weight: 800; line-height: 1.3; }
+    .kpi-value.g  { color: var(--green-l); }
+    .kpi-value.b  { color: var(--blue); }
+    .kpi-value.p  { color: var(--purple); font-size: 13px; }
+    .kpi-value.o  { color: var(--orange); }
+    .kpi-value.w  { color: var(--text); }
+
+    .header-right { display: flex; align-items: center; gap: 10px; min-width: 160px; justify-content: flex-end; }
+    .live-pill {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--green-bg); border: 1px solid rgba(63,185,80,0.25);
+      border-radius: 20px; padding: 4px 10px;
+    }
+    .live-dot { width: 7px; height: 7px; background: var(--green-l); border-radius: 50%;
+      animation: pulse 1.8s ease-in-out infinite; }
+    @keyframes pulse {
+      0%,100%{opacity:1; box-shadow: 0 0 0 0 rgba(63,185,80,0.5);}
+      50%{opacity:.75; box-shadow: 0 0 0 4px rgba(63,185,80,0);}
+    }
+    .live-text { font-size: 10px; font-weight: 800; color: var(--green-l); letter-spacing: 2px; }
+    .refresh-ring {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: var(--card); border: 1px solid var(--border2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; color: var(--text-2); cursor: pointer;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .refresh-ring:hover { color: var(--green-l); border-color: var(--green); }
+    #cd-text { font-size: 10px; color: var(--text-3); min-width: 32px; text-align: right; font-family: var(--mono); }
+
+    /* ─── AI LAB (full-width try-it) ─────────────────────────── */
+    #ai-lab {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 10px 18px; display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+    }
+    .lab-badge {
+      display: flex; align-items: center; gap: 6px; background: var(--purple-bg);
+      border: 1px solid rgba(188,140,255,0.3); border-radius: 6px;
+      padding: 6px 12px; white-space: nowrap;
+    }
+    .lab-badge-icon { font-size: 14px; }
+    .lab-badge-text { font-size: 11px; font-weight: 700; color: var(--purple); letter-spacing: 0.3px; }
+    #lab-input {
+      flex: 1; background: var(--card); border: 1px solid var(--border2);
+      border-radius: 8px; padding: 8px 14px; color: var(--text);
+      font-size: 13px; font-family: 'Inter', sans-serif; outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    #lab-input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(35,134,54,0.15); }
+    #lab-input::placeholder { color: var(--text-3); }
+    #lab-input.shake { animation: shake 0.35s ease; }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-5px)} 60%{transform:translateX(5px)} }
+
+    .mode-grp { display: flex; border-radius: 8px; overflow: hidden; border: 1px solid var(--border2); }
+    .mode-btn {
+      background: var(--card); border: none; color: var(--text-2);
+      padding: 7px 12px; font-size: 11px; font-weight: 700; cursor: pointer;
+      font-family: 'Inter', sans-serif; transition: all 0.18s; white-space: nowrap;
+    }
+    .mode-btn + .mode-btn { border-left: 1px solid var(--border2); }
+    .mode-btn.active { background: var(--green); color: #fff; }
+    #run-btn {
+      background: linear-gradient(135deg, #238636, #2EA043);
+      color: #fff; border: none; border-radius: 8px;
+      padding: 8px 20px; font-size: 13px; font-weight: 700; cursor: pointer;
+      font-family: 'Inter', sans-serif; white-space: nowrap;
+      transition: opacity 0.2s, transform 0.1s;
+      box-shadow: 0 2px 8px rgba(35,134,54,0.4);
+    }
+    #run-btn:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
+    #run-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    /* ─── MAIN GRID ──────────────────────────────────────────── */
+    #main { flex: 1; display: grid; grid-template-columns: 27fr 46fr 27fr;
+      overflow: hidden; min-height: 0; }
+    .col { border-right: 1px solid var(--border); overflow-y: auto;
+      padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .col:last-child { border-right: none; }
+
+    /* ─── SECTION HEADER ─────────────────────────────────────── */
+    .sh { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .sh-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .sh-dot.green  { background: var(--green-l); animation: pulse 1.8s infinite; }
+    .sh-dot.blue   { background: var(--blue); }
+    .sh-dot.purple { background: var(--purple); }
+    .sh-dot.orange { background: var(--orange); }
+    .sh-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.9px; color: var(--text); }
+    .sh-badge {
+      margin-left: auto; font-size: 9px; font-weight: 600; padding: 2px 7px;
+      border-radius: 10px; background: var(--green-bg); color: var(--green-l);
+      border: 1px solid rgba(63,185,80,0.2);
+    }
+    .sh-badge.b { background: var(--blue-bg); color: var(--blue); border-color: rgba(88,166,255,0.2); }
+    .sh-badge.p { background: var(--purple-bg); color: var(--purple); border-color: rgba(188,140,255,0.2); }
+
+    /* ─── PANEL ──────────────────────────────────────────────── */
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .panel-sm { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+
+    /* ─── CATEGORY CHART ─────────────────────────────────────── */
+    .cat-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+    .cat-icon { font-size: 15px; width: 20px; text-align: center; flex-shrink: 0; }
+    .cat-name { font-size: 11px; color: var(--text); width: 90px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+    .cat-bar-track { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+    .cat-bar-fill { height: 100%; border-radius: 3px; transition: width 0.6s cubic-bezier(.4,0,.2,1); }
+    .cat-count { font-size: 11px; font-weight: 700; color: var(--text-2); width: 24px; text-align: right; flex-shrink: 0; }
+
+    /* ─── LIVE FEED (provider activity) ─────────────────────── */
+    .feed-item {
+      background: var(--card2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; margin-bottom: 5px;
+      transition: border-color 0.2s;
+    }
+    .feed-item:hover { border-color: var(--border2); }
+    .feed-top { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+    .feed-emoji { font-size: 17px; flex-shrink: 0; }
+    .feed-info { flex: 1; min-width: 0; }
+    .feed-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .feed-cat  { font-size: 10px; color: var(--text-2); }
+    .status-badge { font-size: 9px; font-weight: 700; padding: 2px 7px; border-radius: 10px; letter-spacing: 0.4px; white-space: nowrap; }
+    .s-available { background: var(--green-bg); color: var(--green-l); border: 1px solid rgba(63,185,80,0.25); }
+    .s-busy      { background: var(--orange-bg); color: var(--orange); border: 1px solid rgba(210,153,34,0.25); }
+    .s-full      { background: var(--red-bg); color: var(--red); border: 1px solid rgba(248,81,73,0.25); }
+    .feed-meta { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--text-2); }
+    .area-tag { background: var(--blue-bg); color: var(--blue); padding: 1px 5px; border-radius: 4px; font-size: 9px; }
+    .stars { color: var(--orange); font-size: 10px; }
+
+    /* ─── RECENT BOOKINGS LIST ───────────────────────────────── */
+    .bk-item { display: flex; align-items: center; gap: 8px; padding: 7px 0;
+      border-bottom: 1px solid var(--border); }
+    .bk-item:last-child { border-bottom: none; }
+    .bk-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .bk-dot.confirmed { background: var(--green-l); }
+    .bk-dot.pending   { background: var(--orange); }
+    .bk-body { flex: 1; min-width: 0; }
+    .bk-title { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bk-meta  { font-size: 10px; color: var(--text-2); }
+    .bk-price { font-size: 11px; font-weight: 700; color: var(--green-l); white-space: nowrap; }
+
+    /* ─── PIPELINE WATERFALL ─────────────────────────────────── */
+    #pipeline-wrap { min-height: 120px; }
+    .p-msg { text-align: center; padding: 20px; font-size: 12px; color: var(--text-2); }
+    .p-err { text-align: center; padding: 16px; font-size: 12px; color: var(--red); }
+
+    .pipeline-step {
+      display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+      background: var(--card2); border: 1px solid var(--border);
+      border-left-width: 3px; border-radius: 7px; margin-bottom: 4px;
+      opacity: 0; transform: translateX(-12px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .pipeline-step.show { opacity: 1; transform: translateX(0); }
+    .ps-icon { font-size: 14px; flex-shrink: 0; }
+    .ps-body { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .ps-name { font-size: 11px; font-weight: 600; }
+    .ps-detail { font-size: 10px; color: var(--text-2); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ps-ms { font-size: 10px; color: var(--text-3); font-family: var(--mono); white-space: nowrap; }
+    .ps-check { font-size: 11px; font-weight: 700; flex-shrink: 0; }
+
+    /* ─── WHY BOX ────────────────────────────────────────────── */
+    #why-box {
+      display: none; background: rgba(35,134,54,0.06);
+      border: 1px solid rgba(35,134,54,0.25); border-radius: 10px; padding: 12px;
+    }
+    .why-label { font-size: 9px; font-weight: 800; color: var(--green-l);
+      letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 6px; }
+    .why-text { font-size: 12px; color: #7EE787; line-height: 1.65; font-style: italic; }
+
+    /* ─── BOOKING CARD ───────────────────────────────────────── */
+    #bk-card { display: none; }
+    .bk-card-id { font-family: var(--mono); font-size: 14px; font-weight: 700;
+      color: var(--green-l); margin-bottom: 5px; letter-spacing: 0.5px; }
+    .bk-card-prov { font-size: 12px; color: var(--text); margin-bottom: 4px; }
+    .bk-card-price { font-size: 15px; font-weight: 700; color: var(--blue); margin-bottom: 8px; }
+    .bk-tags { display: flex; gap: 5px; flex-wrap: wrap; }
+    .tag { font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 10px; letter-spacing: 0.4px; }
+    .tag-ok  { background: rgba(35,134,54,0.18); color: var(--green-l); border: 1px solid rgba(35,134,54,0.35); }
+    .tag-step{ background: var(--blue-bg); color: var(--blue); border: 1px solid rgba(88,166,255,0.3); }
+    .tag-adk { background: var(--purple-bg); color: var(--purple); border: 1px solid rgba(188,140,255,0.3); }
+    .bk-placeholder { text-align: center; padding: 14px; color: var(--text-3); font-size: 12px; }
+
+    /* ─── PRICE BREAKDOWN ────────────────────────────────────── */
+    #price-section { display: none; }
+    .pb-row { display: flex; justify-content: space-between; font-size: 11px; padding: 3px 0; }
+    .pb-row.dim { color: var(--text-2); font-size: 10px; }
+    .pb-row.total { font-weight: 700; color: var(--green-l); font-size: 13px; padding-top: 6px; border-top: 1px solid var(--border); margin-top: 4px; }
+
+    /* ─── ISLAMABAD MAP ──────────────────────────────────────── */
+    #isb-map { width: 100%; border-radius: 8px; overflow: hidden; }
+    .map-sector { cursor: pointer; transition: opacity 0.2s; }
+    .map-sector:hover { opacity: 0.8; }
+    .map-sector circle { transition: r 0.3s ease; }
+
+    /* ─── PROVIDER LEADERBOARD ───────────────────────────────── */
+    .prov-row { display: flex; align-items: center; gap: 8px; padding: 6px 0;
+      border-bottom: 1px solid var(--border); }
+    .prov-row:last-child { border-bottom: none; }
+    .prov-rank { font-size: 11px; font-weight: 800; color: var(--text-3); width: 18px; flex-shrink: 0; }
+    .prov-rank.top { color: var(--orange); }
+    .prov-emoji { font-size: 14px; flex-shrink: 0; }
+    .prov-body { flex: 1; min-width: 0; }
+    .prov-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .prov-sub  { font-size: 10px; color: var(--text-2); }
+    .prov-score { display: flex; flex-direction: column; align-items: flex-end; }
+    .prov-rating { font-size: 12px; font-weight: 700; color: var(--orange); }
+    .prov-bk { font-size: 10px; color: var(--text-2); font-family: var(--mono); }
+
+    /* ─── ADK STATUS CARD ────────────────────────────────────── */
+    .adk-card {
+      background: linear-gradient(135deg, rgba(35,134,54,0.07) 0%, rgba(88,166,255,0.04) 100%);
+      border: 1px solid rgba(35,134,54,0.2); border-radius: 10px; padding: 12px;
+    }
+    .adk-row { display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; padding: 4px 0; border-bottom: 1px solid rgba(33,38,45,0.8); }
+    .adk-row:last-child { border-bottom: none; }
+    .adk-key { color: var(--text-2); }
+    .adk-val { color: var(--text); font-weight: 500; }
+    .adk-val.g { color: var(--green-l); }
+    .adk-val.b { color: var(--blue); font-family: var(--mono); font-size: 10px; word-break: break-all; text-align: right; max-width: 120px; }
+
+    /* ─── PERF METRICS ───────────────────────────────────────── */
+    .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .metric {
+      background: var(--card2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px; text-align: center;
+    }
+    .metric-val { font-size: 20px; font-weight: 800; line-height: 1.2; }
+    .metric-lbl { font-size: 9px; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.7px; margin-top: 2px; }
+
+    /* ─── FOOTER ─────────────────────────────────────────────── */
+    #footer {
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 6px 18px; text-align: center; font-size: 10px; color: var(--text-3);
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 10px;
+    }
+    .f-sep { color: var(--border2); }
+    .f-green { color: var(--green-l); font-weight: 600; }
+    .f-blue  { color: var(--blue); font-weight: 600; }
+
+    /* ─── ANIMATIONS ─────────────────────────────────────────── */
+    @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+    .fade-in { animation: fadeIn 0.3s ease forwards; }
+
+    @keyframes countUp { from{opacity:0} to{opacity:1} }
+
+    /* ─── COMPLEXITY DONUT ───────────────────────────────────── */
+    .cx-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .cx-pill { display: flex; align-items: center; gap: 5px; background: var(--card2);
+      border: 1px solid var(--border); border-radius: 20px; padding: 4px 10px; }
+    .cx-dot { width: 7px; height: 7px; border-radius: 50%; }
+    .cx-label { font-size: 10px; color: var(--text-2); }
+    .cx-val   { font-size: 11px; font-weight: 700; }
+
+    /* ─── TRACE LOG ──────────────────────────────────────────── */
+    .trace-item { font-family: var(--mono); font-size: 10px; color: var(--text-2);
+      padding: 3px 0; border-bottom: 1px solid var(--border); display: flex; gap: 8px; }
+    .trace-item:last-child { border-bottom: none; }
+    .trace-id { color: var(--blue); }
+    .trace-ms { color: var(--green-l); }
+
+  </style>
+</head>
+<body>
+
+<!-- OFFLINE -->
+<div id="offline-banner">⚠️ Backend offline — run: <code>cd backend &amp;&amp; uvicorn main:app --port 8000 --reload</code></div>
+
+<!-- SUCCESS FLASH -->
+<div id="success-flash"></div>
+
+<!-- ══ HEADER ═══════════════════════════════════════════════════════ -->
+<header id="header">
+  <div class="logo">
+    <div class="logo-name">RozgaarAI</div>
+    <div class="logo-tag">Ops Dashboard · Pakistan</div>
+  </div>
+
+  <div class="kpi-bar">
+    <div class="kpi"><span class="kpi-label">Total Bookings</span><span class="kpi-value g" id="kpi-bookings">—</span></div>
+    <div class="kpi"><span class="kpi-label">Providers Online</span><span class="kpi-value g" id="kpi-online">—</span></div>
+    <div class="kpi"><span class="kpi-label">Success Rate</span><span class="kpi-value b" id="kpi-rate">—</span></div>
+    <div class="kpi"><span class="kpi-label">Avg Price</span><span class="kpi-value o" id="kpi-price">—</span></div>
+    <div class="kpi"><span class="kpi-label">Revenue (PKR)</span><span class="kpi-value w" id="kpi-revenue">—</span></div>
+    <div class="kpi"><span class="kpi-label">Avg Rating</span><span class="kpi-value o" id="kpi-rating">—</span></div>
+    <div class="kpi"><span class="kpi-label">ADK Engine</span><span class="kpi-value p">Gemini 2.5⚡</span></div>
+  </div>
+
+  <div class="header-right">
+    <div class="live-pill"><div class="live-dot"></div><span class="live-text">LIVE</span></div>
+    <div class="refresh-ring" onclick="refreshAll()" title="Refresh now">⟳</div>
+    <span id="cd-text">10s</span>
+  </div>
+</header>
+
+<!-- ══ AI LAB ════════════════════════════════════════════════════════ -->
+<div id="ai-lab">
+  <div class="lab-badge">
+    <span class="lab-badge-icon">🤖</span>
+    <span class="lab-badge-text">AI Lab</span>
+  </div>
+  <input id="lab-input" type="text"
+    value="G-13 mein AC technician chahiye kal subah"
+    placeholder="Type a service request in Urdu, Roman Urdu, or English…">
+  <div class="mode-grp">
+    <button class="mode-btn active" id="btn-fast" onclick="setMode('fast')">⚡ Fast</button>
+    <button class="mode-btn" id="btn-adk" onclick="setMode('adk')">🤖 ADK</button>
+  </div>
+  <button id="run-btn" onclick="runPipeline()">Run Pipeline →</button>
+</div>
+
+<!-- ══ MAIN GRID ══════════════════════════════════════════════════════ -->
+<div id="main">
+
+  <!-- ─── LEFT COLUMN ────────────────────────────────────────────── -->
+  <div class="col" id="col-left">
+
+    <!-- Service Category Breakdown -->
+    <div class="panel">
+      <div class="sh"><div class="sh-dot blue"></div><span class="sh-title">Services Booked</span><span class="sh-badge b" id="cat-total">0 requests</span></div>
+      <div id="cat-chart"><div class="p-msg">Loading…</div></div>
+    </div>
+
+    <!-- Complexity Distribution -->
+    <div class="panel-sm">
+      <div class="sh"><div class="sh-dot purple"></div><span class="sh-title">Complexity Mix</span></div>
+      <div class="cx-pills" id="cx-pills">
+        <div class="cx-pill"><div class="cx-dot" style="background:#3FB950"></div><span class="cx-label">Basic</span><span class="cx-val" id="cx-basic">—</span></div>
+        <div class="cx-pill"><div class="cx-dot" style="background:#58A6FF"></div><span class="cx-label">Mid</span><span class="cx-val" id="cx-inter">—</span></div>
+        <div class="cx-pill"><div class="cx-dot" style="background:#BC8CFF"></div><span class="cx-label">Complex</span><span class="cx-val" id="cx-complex">—</span></div>
+      </div>
+    </div>
+
+    <!-- Live Provider Activity -->
+    <div class="panel">
+      <div class="sh"><div class="sh-dot green"></div><span class="sh-title">Provider Activity</span><span class="sh-badge">Live</span></div>
+      <div id="provider-feed"><div class="p-msg">Loading…</div></div>
+    </div>
+
+    <!-- Recent Bookings -->
+    <div class="panel">
+      <div class="sh"><div class="sh-dot blue"></div><span class="sh-title">Recent Bookings</span></div>
+      <div id="recent-bookings">
+        <div class="bk-placeholder">⏳ Awaiting first booking…</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ─── CENTER COLUMN ───────────────────────────────────────────── -->
+  <div class="col" id="col-center">
+
+    <!-- Latest Booking Result Card -->
+    <div class="panel">
+      <div class="sh"><div class="sh-dot green"></div><span class="sh-title">Latest Result</span><span id="mode-label" class="sh-badge">⚡ Fast Mode</span></div>
+      <div id="bk-card"></div>
+      <div class="bk-placeholder" id="bk-ph">⏳ Run the pipeline to see results</div>
+    </div>
+
+    <!-- Agent Pipeline Waterfall -->
+    <div class="panel">
+      <div class="sh"><div class="sh-dot green"></div><span class="sh-title">Agent Pipeline — Antigravity</span><span id="step-count" class="sh-badge">0 steps</span></div>
+      <div id="pipeline-wrap">
+        <div class="p-msg">⚡ Click Run Pipeline to watch Gemini orchestrate…</div>
+      </div>
+    </div>
+
+    <!-- Why This Provider? -->
+    <div id="why-box">
+      <div class="why-label">Why This Provider?</div>
+      <div class="why-text" id="why-text"></div>
+    </div>
+
+    <!-- Price Breakdown -->
+    <div class="panel">
+      <div class="sh"><div class="sh-dot blue"></div><span class="sh-title">Price Breakdown</span></div>
+      <div id="price-section">
+        <div class="pb-row"><span>Base visit fee</span><span id="pb-base">—</span></div>
+        <div class="pb-row"><span>Labour (2h)</span><span id="pb-labour">—</span></div>
+        <div class="pb-row dim"><span>Complexity multiplier</span><span id="pb-cx">—</span></div>
+        <div class="pb-row dim"><span>Urgency surcharge</span><span id="pb-urgency">—</span></div>
+        <div class="pb-row total"><span>Estimated Range</span><span id="pb-total">—</span></div>
+      </div>
+      <div id="price-placeholder" class="p-msg" style="padding:8px 0">Run the pipeline to see pricing</div>
+    </div>
+
+    <!-- Agent Trace Log -->
+    <div class="panel-sm">
+      <div class="sh"><div class="sh-dot purple"></div><span class="sh-title">Trace Log</span></div>
+      <div id="trace-log"><div class="p-msg" style="padding:6px">No traces yet</div></div>
+    </div>
+
+  </div>
+
+  <!-- ─── RIGHT COLUMN ─────────────────────────────────────────────── -->
+  <div class="col" id="col-right">
+
+    <!-- Islamabad Sector Map -->
+    <div class="panel">
+      <div class="sh"><div class="sh-dot green"></div><span class="sh-title">Islamabad · Provider Map</span></div>
+      <svg id="isb-map" viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg">
+        <!-- Grid lines -->
+        <defs>
+          <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+            <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#161B22" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+        <rect width="300" height="200" fill="#0A0F14" rx="6"/>
+        <rect width="300" height="200" fill="url(#grid)" rx="6" opacity="0.5"/>
+
+        <!-- Sector connections (visual lines between nearby sectors) -->
+        <g id="map-lines" stroke="rgba(88,166,255,0.15)" stroke-width="1" fill="none">
+          <line x1="72" y1="28" x2="107" y2="19"/> <!-- F-10 to F-7 -->
+          <line x1="72" y1="28" x2="92" y2="54"/> <!-- F-10 to G-9 -->
+          <line x1="107" y1="19" x2="92" y2="54"/> <!-- F-7 to G-9 -->
+          <line x1="92" y1="54" x2="94" y2="66"/> <!-- G-9 to G-13 -->
+          <line x1="94" y1="66" x2="129" y2="82"/> <!-- G-13 to I-8 -->
+          <line x1="129" y1="82" x2="162" y2="138"/> <!-- I-8 to Chaklala -->
+          <line x1="94" y1="66" x2="106" y2="156"/> <!-- G-13 to Rwp Saddar -->
+          <line x1="106" y1="156" x2="162" y2="138"/> <!-- Saddar to Chaklala -->
+          <line x1="23" y1="10" x2="72" y2="28"/> <!-- E-11 to F-10 -->
+        </g>
+
+        <!-- Sectors — will be enhanced by JS with provider counts -->
+        <g id="map-sectors">
+          <!-- E-11 --> <g class="map-sector" data-sector="E-11"><circle cx="23" cy="10" r="7" fill="#1565C0" fill-opacity="0.7" stroke="#58A6FF" stroke-width="1"/><text x="23" y="22" text-anchor="middle" fill="#8B949E" font-size="6" font-family="Inter,sans-serif">E-11</text></g>
+          <!-- F-10 --> <g class="map-sector" data-sector="F-10"><circle cx="72" cy="28" r="8" fill="#6A1B9A" fill-opacity="0.7" stroke="#BC8CFF" stroke-width="1"/><text x="72" y="40" text-anchor="middle" fill="#8B949E" font-size="6" font-family="Inter,sans-serif">F-10</text></g>
+          <!-- F-7  --> <g class="map-sector" data-sector="F-7"> <circle cx="107" cy="19" r="8" fill="#E65100" fill-opacity="0.7" stroke="#FF9800" stroke-width="1"/><text x="107" y="31" text-anchor="middle" fill="#8B949E" font-size="6" font-family="Inter,sans-serif">F-7</text></g>
+          <!-- G-9  --> <g class="map-sector" data-sector="G-9"> <circle cx="92" cy="54" r="9" fill="#1B5E20" fill-opacity="0.7" stroke="#3FB950" stroke-width="1.5"/><text x="92" y="66" text-anchor="middle" fill="#8B949E" font-size="6" font-family="Inter,sans-serif">G-9</text></g>
+          <!-- G-13 --> <g class="map-sector" data-sector="G-13"><circle cx="94" cy="82" r="10" fill="#238636" fill-opacity="0.8" stroke="#3FB950" stroke-width="2"/><text x="94" y="94" text-anchor="middle" fill="#7EE787" font-size="7" font-family="Inter,sans-serif" font-weight="700">G-13</text></g>
+          <!-- I-8  --> <g class="map-sector" data-sector="I-8"> <circle cx="129" cy="96" r="8" fill="#B71C1C" fill-opacity="0.7" stroke="#F85149" stroke-width="1"/><text x="129" y="108" text-anchor="middle" fill="#8B949E" font-size="6" font-family="Inter,sans-serif">I-8</text></g>
+          <!-- Chaklala --> <g class="map-sector" data-sector="CHAKLALA"><circle cx="162" cy="138" r="7" fill="#00695C" fill-opacity="0.7" stroke="#26A69A" stroke-width="1"/><text x="162" y="150" text-anchor="middle" fill="#8B949E" font-size="5.5" font-family="Inter,sans-serif">Chaklala</text></g>
+          <!-- RWP Saddar --> <g class="map-sector" data-sector="RAWALPINDI SADDAR"><circle cx="106" cy="155" r="7" fill="#4527A0" fill-opacity="0.7" stroke="#7C4DFF" stroke-width="1"/><text x="106" y="167" text-anchor="middle" fill="#8B949E" font-size="5" font-family="Inter,sans-serif">RWP Saddar</text></g>
+          <!-- Bahria 1 --> <g class="map-sector" data-sector="BAHRIA PHASE 1"><circle cx="231" cy="160" r="7" fill="#F57F17" fill-opacity="0.7" stroke="#FFB300" stroke-width="1"/><text x="231" y="172" text-anchor="middle" fill="#8B949E" font-size="5" font-family="Inter,sans-serif">Bahria 1</text></g>
+          <!-- Bahria 4 --> <g class="map-sector" data-sector="BAHRIA PHASE 4"><circle cx="275" cy="180" r="6" fill="#D84315" fill-opacity="0.7" stroke="#FF7043" stroke-width="1"/><text x="275" y="192" text-anchor="middle" fill="#8B949E" font-size="5" font-family="Inter,sans-serif">Bahria 4</text></g>
+        </g>
+
+        <!-- Compass -->
+        <g transform="translate(280,14)">
+          <circle cx="0" cy="0" r="8" fill="#161B22" stroke="#21262D" stroke-width="1"/>
+          <text x="0" y="-2" text-anchor="middle" fill="#8B949E" font-size="6" font-family="Inter,sans-serif">N</text>
+          <line x1="0" y1="-6" x2="0" y2="6" stroke="#484F58" stroke-width="0.7"/>
+          <line x1="-6" y1="0" x2="6" y2="0" stroke="#484F58" stroke-width="0.7"/>
+        </g>
+
+        <!-- Active booking indicator -->
+        <circle id="booking-pulse" cx="94" cy="82" r="14" fill="none" stroke="#3FB950" stroke-width="1.5" opacity="0" >
+          <animate attributeName="r" from="10" to="22" dur="1.5s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" from="0.7" to="0" dur="1.5s" repeatCount="indefinite"/>
+        </circle>
+      </svg>
+      <div id="map-legend" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <span style="font-size:9px;color:var(--text-2)">● Size = provider count</span>
+        <span style="font-size:9px;color:var(--green-l)">● G-13 = most active</span>
+      </div>
+    </div>
+
+    <!-- Provider Leaderboard -->
+    <div class="panel">
+      <div class="sh"><div class="sh-dot orange"></div><span class="sh-title">Provider Leaderboard</span><span class="sh-badge p" id="prov-total">44 providers</span></div>
+      <div id="provider-lb"><div class="p-msg">Loading…</div></div>
+    </div>
+
+    <!-- Antigravity ADK Status -->
+    <div class="adk-card">
+      <div class="sh" style="margin-bottom:8px"><div class="sh-dot green"></div><span class="sh-title">Antigravity · ADK Status</span></div>
+      <div class="adk-row"><span class="adk-key">Model</span><span class="adk-val g">gemini-2.5-flash</span></div>
+      <div class="adk-row"><span class="adk-key">Auth</span><span class="adk-val g">Google ADC ✓</span></div>
+      <div class="adk-row"><span class="adk-key">Location</span><span class="adk-val">global · Vertex AI</span></div>
+      <div class="adk-row"><span class="adk-key">Project</span><span class="adk-val" style="font-size:10px;font-family:var(--mono)">rozgaar-ai-2026</span></div>
+      <div class="adk-row"><span class="adk-key">Last trace</span><span class="adk-val b" id="last-trace">—</span></div>
+      <div class="adk-row"><span class="adk-key">Avg latency</span><span class="adk-val g" id="avg-latency">—</span></div>
+    </div>
+
+    <!-- Performance Metrics -->
+    <div class="panel-sm">
+      <div class="sh"><div class="sh-dot blue"></div><span class="sh-title">Performance</span></div>
+      <div class="metric-grid">
+        <div class="metric"><div class="metric-val g" id="met-success">—</div><div class="metric-lbl">Success %</div></div>
+        <div class="metric"><div class="metric-val b" id="met-providers">—</div><div class="metric-lbl">Providers</div></div>
+        <div class="metric"><div class="metric-val o" id="met-revenue">—</div><div class="metric-lbl">Revenue K</div></div>
+        <div class="metric"><div class="metric-val" style="color:var(--purple)" id="met-rating">—</div><div class="metric-lbl">Avg Rating</div></div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ══ FOOTER ═══════════════════════════════════════════════════════ -->
+<footer id="footer">
+  <span class="f-green">⚡ Google Antigravity + Gemini 2.5 Flash</span>
+  <span class="f-sep">|</span>
+  <span class="f-blue">RozgaarAI — Pakistan ka Pehla Agentic Service Platform</span>
+  <span class="f-sep">|</span>
+  <span>#AISeekho2026 · Google Hackathon 2026</span>
+</footer>
+
+<!-- ══ SCRIPT ════════════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+const API = 'http://localhost:8000';
+let pipelineMode = 'fast';
+let cdSecs = 10, cdTimer = null, lastReqTime = null;
+
+/* ── Helpers ──────────────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function setText(id, v) { const e=$(id); if(e) e.textContent=v; }
+function formatPKR(n) { return 'PKR ' + Number(n||0).toLocaleString(); }
+function stars(r) { const n=Math.min(5,Math.round(r||0)); return '★'.repeat(n)+'☆'.repeat(5-n); }
+
+const CAT_ICONS = {'AC':['❄️','#58A6FF'],'Electric':['⚡','#D29922'],'Plumb':['🔧','#3FB950'],'Clean':['🧹','#BC8CFF'],'Tutor':['📚','#F85149'],'Carpent':['🪚','#FF9800'],'Paint':['🎨','#E91E63'],'Driver':['🚗','#26A69A'],'Pest':['🐛','#8BC34A'],'Beauty':['💄','#FF4081']};
+function getCatStyle(cat) {
+  const c = cat||''; for(const[k,[icon,color]] of Object.entries(CAT_ICONS)) if(c.includes(k)) return [icon,color];
+  return ['🔨','#8B949E'];
+}
+
+const STEP_CFG = {
+  parse_intent:          {icon:'🔍', color:'#1565C0'},
+  classify_complexity:   {icon:'📊', color:'#6A1B9A'},
+  find_providers:        {icon:'📍', color:'#E65100'},
+  radius_expanded:       {icon:'🔭', color:'#BF360C'},
+  score_providers:       {icon:'⭐', color:'#2E7D32'},
+  calculate_price:       {icon:'💰', color:'#00695C'},
+  budget_adaptation:     {icon:'💡', color:'#00695C'},
+  check_slot_conflict:   {icon:'🗓️', color:'#B71C1C'},
+  provider_swap:         {icon:'🔄', color:'#B71C1C'},
+  slot_fallback:         {icon:'🔄', color:'#E65100'},
+  slot_negotiation:      {icon:'🤝', color:'#E65100'},
+  create_booking:        {icon:'✅', color:'#1B5E20'},
+  calendar_updated:      {icon:'📅', color:'#1565C0'},
+  agent_evaluation:      {icon:'🧠', color:'#4A148C'},
+  simulate_notification: {icon:'📱', color:'#283593'},
+  provider_alert:        {icon:'📣', color:'#01579B'},
+  reminder_scheduled:    {icon:'⏰', color:'#006064'},
+  confidence_check:      {icon:'🎯', color:'#F57F17'},
+};
+
+/* ── Mode toggle ─────────────────────────────────────────────── */
+function setMode(m) {
+  pipelineMode = m;
+  $('btn-fast').classList.toggle('active', m==='fast');
+  $('btn-adk').classList.toggle('active', m==='adk');
+  $('mode-label').textContent = m==='adk' ? '🤖 ADK Mode' : '⚡ Fast Mode';
+}
+
+/* ── Countdown ───────────────────────────────────────────────── */
+function startCountdown() {
+  cdSecs = 10; setText('cd-text', cdSecs+'s');
+  if(cdTimer) clearInterval(cdTimer);
+  cdTimer = setInterval(() => {
+    cdSecs--;
+    setText('cd-text', cdSecs+'s');
+    if(cdSecs<=0){ cdSecs=10; loadStats(); loadProviders(); }
+  }, 1000);
+}
+
+function refreshAll() { loadStats(); loadProviders(); startCountdown(); }
+
+/* ── Boot ────────────────────────────────────────────────────── */
+window.addEventListener('DOMContentLoaded', () => {
+  startCountdown();
+  loadStats();
+  loadProviders();
+  $('lab-input').addEventListener('keydown', e => { if(e.key==='Enter') runPipeline(); });
+});
+
+/* ── Load /api/stats ─────────────────────────────────────────── */
+async function loadStats() {
+  try {
+    const r = await fetch(API+'/api/stats');
+    if(!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    hideOffline();
+
+    // KPIs
+    setText('kpi-bookings', d.total_bookings||0);
+    setText('kpi-online', (d.providers_available||0)+'/'+(d.total_providers||44));
+    setText('kpi-rate', (d.success_rate||0)+'%');
+    setText('kpi-price', 'PKR '+(d.avg_price_pkr||0).toLocaleString());
+    const rev = d.total_revenue_pkr||0;
+    setText('kpi-revenue', rev>=1000 ? (rev/1000).toFixed(1)+'K' : rev);
+    setText('kpi-rating', (d.avg_provider_rating||0).toFixed(1)+'★');
+
+    // Metric mini grid
+    setText('met-success', (d.success_rate||0)+'%');
+    setText('met-providers', d.providers_available+'/'+d.total_providers);
+    setText('met-revenue', rev>=1000 ? (rev/1000).toFixed(1)+'K' : rev||'0');
+    setText('met-rating', (d.avg_provider_rating||0).toFixed(1));
+
+    // Category chart
+    renderCatChart(d.by_service||[]);
+
+    // Complexity pills
+    const cx = {};
+    (d.by_complexity||[]).forEach(r=>cx[r.complexity]=r.cnt);
+    setText('cx-basic',   cx.basic||0);
+    setText('cx-inter',   cx.intermediate||0);
+    setText('cx-complex', cx.complex||0);
+
+    // Recent bookings
+    renderRecentBookings(d.recent_bookings||[]);
+
+    // Provider leaderboard
+    renderLeaderboard(d.top_providers||[]);
+    setText('prov-total', (d.total_providers||44)+' providers');
+
+    // Trace log
+    renderTraceLog(d.recent_traces||[]);
+
+    // Update map with booking areas
+    updateMapAreas(d.by_area||[]);
+
+  } catch(e) {
+    console.error('Stats error:', e.message);
+    showOffline();
+  }
+}
+
+/* ── Load /api/providers ─────────────────────────────────────── */
+async function loadProviders() {
+  try {
+    const r = await fetch(API+'/api/providers');
+    if(!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    hideOffline();
+    renderProviderFeed(d.providers||[]);
+  } catch(e) {
+    console.error('Providers error:', e.message);
+  }
+}
+
+/* ── Category chart ──────────────────────────────────────────── */
+function renderCatChart(by_service) {
+  const el = $('cat-chart');
+  const total = by_service.reduce((s,r)=>s+r.cnt,0);
+  setText('cat-total', total+' requests');
+  if(!total){ el.innerHTML='<div class="p-msg">No bookings yet</div>'; return; }
+  const maxCnt = by_service[0]?.cnt||1;
+  el.innerHTML = by_service.slice(0,8).map(r=>{
+    const [icon,color] = getCatStyle(r.service_type);
+    const pct = Math.round((r.cnt/maxCnt)*100);
+    const name = r.service_type.replace(' (Home)','').replace(' (Part-time)','');
+    return `<div class="cat-row">
+      <span class="cat-icon">${icon}</span>
+      <span class="cat-name" title="${esc(r.service_type)}">${esc(name)}</span>
+      <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+      <span class="cat-count">${r.cnt}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ── Provider activity feed ──────────────────────────────────── */
+function renderProviderFeed(providers) {
+  const el = $('provider-feed');
+  if(!providers.length){ el.innerHTML='<div class="p-msg">No providers</div>'; return; }
+  const items = providers.slice(0,8);
+  el.innerHTML = items.map((p,i) => {
+    const ratio = (p.current_bookings||0)/(p.capacity_per_day||5);
+    const [sc,sl] = ratio>=1?['s-full','Full']:ratio>=0.6?['s-busy','Busy']:['s-available','Available'];
+    const [icon] = getCatStyle(p.category);
+    const ago = [3,7,12,18,22,27,31,36][i]||i*5;
+    return `<div class="feed-item">
+      <div class="feed-top">
+        <span class="feed-emoji">${icon}</span>
+        <div class="feed-info">
+          <div class="feed-name">${esc(p.name)}</div>
+          <div class="feed-cat">${esc(p.category)}</div>
+        </div>
+        <span class="status-badge ${sc}">${sl}</span>
+      </div>
+      <div class="feed-meta">
+        <span class="area-tag">📍 ${esc(p.area)}</span>
+        <span class="stars">${stars(p.rating)} ${Number(p.rating||0).toFixed(1)}</span>
+        <span style="margin-left:auto">${ago}m ago</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ── Recent bookings ─────────────────────────────────────────── */
+function renderRecentBookings(bookings) {
+  const el = $('recent-bookings');
+  if(!bookings.length){ el.innerHTML='<div class="bk-placeholder">No bookings yet — run the pipeline!</div>'; return; }
+  el.innerHTML = bookings.slice(0,8).map(b => {
+    const [icon,color] = getCatStyle(b.service_type);
+    const status = b.status||'confirmed';
+    const price = b.estimated_price_min ? `PKR ${b.estimated_price_min}–${b.estimated_price_max}` : '—';
+    const prov = b.provider_name ? esc(b.provider_name) : '—';
+    return `<div class="bk-item">
+      <div class="bk-dot ${status}"></div>
+      <div class="bk-body">
+        <div class="bk-title">${icon} ${esc(b.service_type)} · ${prov}</div>
+        <div class="bk-meta">${esc(b.id||'')} · ${esc(b.user_location||'')}</div>
+      </div>
+      <div class="bk-price">${price}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ── Provider leaderboard ────────────────────────────────────── */
+function renderLeaderboard(providers) {
+  const el = $('provider-lb');
+  if(!providers.length){ el.innerHTML='<div class="p-msg">No data</div>'; return; }
+  el.innerHTML = providers.slice(0,8).map((p,i) => {
+    const [icon,color] = getCatStyle(p.category);
+    const rankCls = i<3?'top':'';
+    return `<div class="prov-row">
+      <span class="prov-rank ${rankCls}">${i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)}</span>
+      <span class="prov-emoji">${icon}</span>
+      <div class="prov-body">
+        <div class="prov-name">${esc(p.name)}</div>
+        <div class="prov-sub">${esc(p.area)} · ${esc(p.specialization_level||'mid')}</div>
+      </div>
+      <div class="prov-score">
+        <div class="prov-rating">⭐ ${Number(p.rating||0).toFixed(1)}</div>
+        <div class="prov-bk">${p.current_bookings||0} bk</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ── Trace log ───────────────────────────────────────────────── */
+function renderTraceLog(traces) {
+  const el = $('trace-log');
+  if(!traces.length){ el.innerHTML='<div class="p-msg" style="padding:6px">No traces yet</div>'; return; }
+  el.innerHTML = traces.map(t => `
+    <div class="trace-item">
+      <span class="trace-id">${esc((t.id||'').slice(0,20))}</span>
+      <span class="trace-ms">${t.latency_ms||0}ms</span>
+      <span style="color:var(--text-3)">${(t.created_at||'').slice(11,19)}</span>
+    </div>`).join('');
+}
+
+/* ── Update ISB map with booking density ─────────────────────── */
+function updateMapAreas(by_area) {
+  if(!by_area.length) return;
+  const maxCnt = by_area[0]?.cnt||1;
+  // The sector data-sector attributes map to area names
+  by_area.forEach(a=>{
+    const key = (a.user_location||'').toUpperCase();
+    const el = document.querySelector(`[data-sector="${key}"] circle`);
+    if(!el) return;
+    const baseR = 6; const maxAdd = 8;
+    const newR = baseR + Math.round((a.cnt/maxCnt)*maxAdd);
+    el.setAttribute('r', newR);
+  });
+}
+
+/* ── Pipeline ────────────────────────────────────────────────── */
+async function runPipeline(customMsg=null) {
+  const msg = customMsg || ($('lab-input')?.value.trim());
+  if(!msg){ $('lab-input').classList.add('shake'); setTimeout(()=>$('lab-input').classList.remove('shake'),400); return; }
+
+  const wrap = $('pipeline-wrap');
+  const runBtn = $('run-btn');
+  if(wrap) wrap.innerHTML = '<div class="p-msg">⚡ Firing Antigravity pipeline…</div>';
+  if(runBtn) runBtn.disabled = true;
+  $('why-box').style.display = 'none';
+  $('price-section').style.display = 'none';
+  $('price-placeholder').style.display = 'block';
+  $('bk-card').style.display = 'none';
+  $('bk-ph').style.display = 'block';
+  $('bk-ph').textContent = '⚡ Running pipeline…';
+
+  const sid = 'dash_'+Date.now().toString(36);
+  const url = API+'/api/request'+(pipelineMode==='fast'?'?skip_adk=true':'');
+  const ctrl = new AbortController();
+  const tId = setTimeout(()=>ctrl.abort(), pipelineMode==='adk'?60000:35000);
+
+  try {
+    const res = await fetch(url, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({message:msg, session_id:sid}),
+      signal: ctrl.signal,
+    });
+    clearTimeout(tId);
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const data = await res.json();
+    hideOffline();
+    lastReqTime = Date.now();
+
+    // Render pipeline steps
+    const steps = data.agent_steps||[];
+    setText('step-count', steps.length+' steps');
+    if(!steps.length){
+      wrap.innerHTML = '<div class="p-err">⚠️ Pipeline ran but returned no steps — check server logs</div>';
+    } else {
+      wrap.innerHTML = '';
+      steps.forEach((step,i) => {
+        setTimeout(()=>{
+          const node = buildStep(step);
+          wrap.appendChild(node);
+          requestAnimationFrame(()=>requestAnimationFrame(()=>node.classList.add('show')));
+          wrap.scrollTop = wrap.scrollHeight;
+        }, i*180);
+      });
+    }
+
+    const tail = steps.length * 180;
+
+    // Booking card
+    setTimeout(()=>renderBookingCard(data,steps), tail+200);
+    // Why box + price
+    setTimeout(()=>{
+      renderWhyBox(data,steps);
+      renderPrice(data);
+      if(data.trace_id){ setText('last-trace', data.trace_id.slice(0,20)); }
+      // Map pulse on booking area
+      pulseMapSector(data.intent?.location?.area);
+      // Success flash
+      const b=data.booking||{};
+      if(b.booking_id && data.status==='confirmed'){
+        showSuccessFlash(b.booking_id, b.provider?.name||'—', b.estimated_price_min, b.estimated_price_max);
+      }
+      // Refresh stats
+      loadStats();
+    }, tail+300);
+
+  } catch(e){
+    clearTimeout(tId);
+    const isAbort = e.name==='AbortError';
+    showOffline();
+    wrap.innerHTML = `<div class="p-err">
+      ❌ ${isAbort?'Timed out — click Run again':'Connection failed'}
+      <small style="display:block;color:var(--text-3);margin-top:4px">${esc(e.message)}</small>
+      <small style="display:block;color:var(--text-3);margin-top:2px">Start server: <code>cd backend &amp;&amp; uvicorn main:app --port 8000 --reload</code></small>
+    </div>`;
+    $('bk-ph').textContent = '❌ Backend offline';
+  } finally {
+    if(runBtn) runBtn.disabled = false;
+  }
+}
+
+function buildStep(step) {
+  const cfg = STEP_CFG[step.step] || {icon:'⚙️', color:'#8B949E'};
+  const el = document.createElement('div');
+  el.className = 'pipeline-step';
+  el.style.borderLeftColor = cfg.color;
+
+  // Extract a short detail string from result
+  let detail = '';
+  const r = step.result||{};
+  if(r.service_type) detail = r.service_type;
+  else if(r.found!==undefined) detail = `${r.found} providers found`;
+  else if(r.top_provider) detail = r.top_provider;
+  else if(r.booking_id) detail = r.booking_id;
+  else if(r.complexity) detail = r.complexity;
+  else if(r.min_price) detail = `PKR ${r.min_price}–${r.max_price}`;
+  else if(r.status) detail = r.status;
+  else if(r.action) detail = r.action;
+
+  el.innerHTML = `
+    <span class="ps-icon">${cfg.icon}</span>
+    <div class="ps-body">
+      <span class="ps-name" style="color:${cfg.color}">${esc(step.step.replace(/_/g,' '))}</span>
+      ${detail?`<span class="ps-detail">${esc(String(detail).slice(0,45))}</span>`:''}
+      <span class="ps-ms">${step.elapsed_ms||0}ms</span>
+    </div>
+    <span class="ps-check" style="color:${cfg.color}">✓</span>`;
+  return el;
+}
+
+function renderBookingCard(data, steps) {
+  const card = $('bk-card');
+  const ph   = $('bk-ph');
+  if(!card) return;
+  const b = data.booking||{};
+  card.innerHTML = `
+    <div class="bk-card-id">${esc(b.booking_id||'—')}</div>
+    <div class="bk-card-prov">👤 ${esc(b.provider?.name||'—')} · ⭐ ${b.provider?.rating||'—'}</div>
+    <div class="bk-card-price">PKR ${b.estimated_price_min||'—'} – ${b.estimated_price_max||'—'}</div>
+    <div class="bk-tags">
+      <span class="tag tag-ok">✓ CONFIRMED</span>
+      <span class="tag tag-step">${steps.length} Agent Steps</span>
+      ${data.adk_used?'<span class="tag tag-adk">⚡ ADK</span>':''}
+      <span class="tag" style="background:rgba(210,153,34,0.15);color:#D29922;border:1px solid rgba(210,153,34,0.3)">${esc(b.complexity||'')}</span>
+    </div>`;
+  card.style.display = 'block';
+  if(ph) ph.style.display = 'none';
+}
+
+function renderWhyBox(data, steps) {
+  let expl = '';
+  const scoreStep = (steps||[]).find(s=>s.step==='score_providers');
+  if(scoreStep?.result?.rank_explanation) expl = scoreStep.result.rank_explanation;
+  if(!expl && data.scored_providers?.[0]?.rank_explanation) expl = data.scored_providers[0].rank_explanation;
+  const box = $('why-box');
+  if(expl && box){
+    $('why-text').textContent = expl;
+    box.style.display = 'block';
+  }
+}
+
+function renderPrice(data) {
+  const pb = data.price_breakdown;
+  if(!pb){ return; }
+  setText('pb-base',    'PKR '+(pb.base_fee||0));
+  setText('pb-labour',  'PKR '+(pb.hourly_cost||0));
+  setText('pb-cx',      '×'+  (pb.complexity_multiplier||1));
+  setText('pb-urgency', '+'  +(pb.urgency_surcharge_pct||0)+'%');
+  setText('pb-total',   `PKR ${pb.min_price||'—'} – ${pb.max_price||'—'}`);
+  $('price-section').style.display = 'block';
+  $('price-placeholder').style.display = 'none';
+}
+
+function pulseMapSector(area) {
+  if(!area) return;
+  const key = area.toUpperCase().replace(/\s+/g,' ');
+  const sectorEl = document.querySelector(`[data-sector="${key}"] circle`);
+  if(!sectorEl) return;
+  const pulse = $('booking-pulse');
+  if(!pulse) return;
+  pulse.setAttribute('cx', sectorEl.getAttribute('cx'));
+  pulse.setAttribute('cy', sectorEl.getAttribute('cy'));
+  pulse.setAttribute('opacity','1');
+  setTimeout(()=>{ if(pulse) pulse.setAttribute('opacity','0'); }, 4000);
+}
+
+function showSuccessFlash(bookingId, providerName, priceMin, priceMax) {
+  const el = $('success-flash');
+  if(!el) return;
+  el.textContent = `✅ Booking ${bookingId} confirmed — ${providerName} — PKR ${priceMin||'—'}–${priceMax||'—'}`;
+  el.style.display = 'block'; el.style.opacity = '1'; el.style.transition = '';
+  setTimeout(()=>{
+    el.style.transition = 'opacity 0.6s'; el.style.opacity = '0';
+    setTimeout(()=>{ el.style.display='none'; el.style.opacity=''; el.style.transition=''; }, 650);
+  }, 7000);
+}
+
+/* ── Offline helpers ─────────────────────────────────────────── */
+function showOffline(){ const e=$('offline-banner'); if(e) e.style.display='block'; }
+function hideOffline(){ const e=$('offline-banner'); if(e) e.style.display='none'; }
+
+/* ── Quick demo chips (keyboard shortcuts) ───────────────────── */
+document.addEventListener('keydown', e => {
+  if(e.altKey && e.key==='1'){ $('lab-input').value='G-13 mein AC technician chahiye kal subah'; }
+  if(e.altKey && e.key==='2'){ $('lab-input').value='F-10 mein bijli ka masla hai abhi'; }
+  if(e.altKey && e.key==='3'){ $('lab-input').value='I need a plumber in I-8 today'; }
+  if(e.altKey && e.key==='4'){ $('lab-input').value='Bahria Phase 1 mein home tutor chahiye O-levels'; }
+  if(e.altKey && e.key==='Enter'){ runPipeline(); }
+});
+</script>
+</body>
+</html>

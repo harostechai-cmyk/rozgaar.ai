@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+python-dotenv
+aiohttp
+fpdf2
+haversine
+google-genai
+google-adk
+bcrypt
